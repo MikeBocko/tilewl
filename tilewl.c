@@ -501,7 +501,7 @@ static bool handle_keybinding(xkb_keysym_t sym)
 {
 	static const char *term[] = {"foot", NULL};
 	static const char *browser[] = {"firefox", NULL};
-	static const char *steam[] = {"steam", NULL};
+	static const char *steam[] = {"steam", "-noverifyfiles", NULL};
 	static const char *snip[] = {"screenshot", NULL};
 	
 	switch (sym) 
