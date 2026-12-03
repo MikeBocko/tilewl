@@ -17,7 +17,6 @@
 #include <wlr/types/wlr_subcompositor.h>
 #include <wlr/types/wlr_xcursor_manager.h>
 #include <wlr/types/wlr_xdg_shell.h>
-#include <wlr/util/log.h>
 #include <xkbcommon/xkbcommon.h>
 
 #include <wlr/types/wlr_relative_pointer_v1.h>
@@ -963,27 +962,14 @@ static void server_new_pointer_constraint(struct wl_listener *listener, void *da
 }
 
 int main(int argc, char *argv[]) {
-	wlr_log_init(WLR_ERROR, NULL);
-
 	struct wl_display *wl_display = wl_display_create();
 	struct wlr_backend *backend = wlr_backend_autocreate(wl_display_get_event_loop(wl_display), NULL);
-	if (backend == NULL) {
-		wlr_log(WLR_ERROR, "failed to create wlr_backend");
-		return 1;
-	}
+
 	renderer = wlr_renderer_autocreate(backend);
-	if (renderer == NULL) {
-		wlr_log(WLR_ERROR, "failed to create wlr_renderer");
-		return 1;
-	}
 
 	wlr_renderer_init_wl_display(renderer, wl_display);
 
 	allocator = wlr_allocator_autocreate(backend, renderer);
-	if (allocator == NULL) {
-		wlr_log(WLR_ERROR, "failed to create wlr_allocator");
-		return 1;
-	}
 
 	struct wlr_compositor *compositor = wlr_compositor_create(wl_display, 6, renderer);
 	wlr_subcompositor_create(wl_display);
