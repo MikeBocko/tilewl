@@ -12,7 +12,6 @@
 #include <wlr/types/wlr_keyboard.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_layout.h>
-#include <wlr/types/wlr_pointer.h>
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_subcompositor.h>
@@ -25,15 +24,14 @@
 #include <wlr/types/wlr_pointer_constraints_v1.h>
 #include <wlr/util/region.h>
 
-#include <wlr/types/wlr_layer_shell_v1.h>
-
 #include <wlr/types/wlr_ext_image_copy_capture_v1.h>
 #include <wlr/types/wlr_ext_image_capture_source_v1.h>
 
 #include <wlr/types/wlr_xdg_output_v1.h>
-#include <wlr/types/wlr_viewporter.h>
 
 #include <wlr/xwayland.h>
+
+#include <linux/input-event-codes.h>
 
 struct server_output {
 	struct wl_list link;
@@ -83,13 +81,6 @@ struct server_pointer_constraint {
 	struct wl_listener destroy;
 };
 
-struct layer_surface {
-	struct wlr_layer_surface_v1 *surface;
-	struct wlr_scene_layer_surface_v1 *scene_surface;
-	struct wl_listener commit;
-	struct wl_listener destroy;
-};
-
 
 static struct wl_listener new_xdg_toplevel;
 static struct wl_listener new_xdg_popup;
@@ -126,10 +117,14 @@ static struct wlr_pointer_constraints_v1 *wlr_pointer_constraints;
 static struct wlr_pointer_constraint_v1 *active_constraint;
 static struct wl_listener new_pointer_constraint;
 
-static struct wl_listener new_layer_surface;
-
 //xwayland
 static struct wl_listener new_xwayland_surface;
+
+static bool is_locked = false;
+static bool is_snipping = false;
+static int start_x, start_y, x, y, height, width;
+
+static struct wlr_scene_rect *selection;
 
 static void unfocus_toplevel()
 {
@@ -295,17 +290,33 @@ static void process_cursor_motion(uint32_t time)
 			active_constraint->data = node;
 		}
 	}
+
+	if(is_snipping)
+	{
+		wlr_cursor_set_xcursor(cursor, cursor_mgr, "crosshair");
+
+		int end_x = cursor->x;
+		int end_y = cursor->y;
+
+		x = start_x < end_x ? start_x : end_x;
+		y = start_y < end_y ? start_y : end_y;
+
+		width = abs(start_x - end_x);
+		height = abs(start_y - end_y);
+		wlr_scene_rect_set_size(selection, width, height);
+		wlr_scene_node_set_position(&selection->node, x, y);
+	}
 }
 
 static void server_cursor_motion(struct wl_listener *listener, void *data)
 {
 	struct wlr_pointer_motion_event *event = data;
 
-	if(!active_constraint)
+	if(!active_constraint && !is_locked)
 	{
 		wlr_cursor_move(cursor, &event->pointer->base, event->delta_x, event->delta_y);
 	}
-	else if(active_constraint->type == WLR_POINTER_CONSTRAINT_V1_CONFINED)
+	else if(active_constraint && active_constraint->type == WLR_POINTER_CONSTRAINT_V1_CONFINED)
 	{
 		struct wlr_scene_node *node = active_constraint->data;
 		int lx, ly;
@@ -337,6 +348,34 @@ static void server_cursor_motion(struct wl_listener *listener, void *data)
 
 static void server_cursor_button(struct wl_listener *listener, void *data) {
 	struct wlr_pointer_button_event *event = data;
+
+	if (is_snipping)
+	{
+		if(event->button != BTN_LEFT) return;
+
+		if(event->state == WL_POINTER_BUTTON_STATE_PRESSED)
+		{
+			wlr_scene_node_raise_to_top(&selection->node);
+			wlr_scene_node_set_enabled(&selection->node, true);
+			start_x = cursor->x;
+			start_y = cursor->y;
+		}
+		
+		if(event->state == WLR_BUTTON_RELEASED)
+		{
+			wlr_scene_node_set_enabled(&selection->node, false);
+			wlr_cursor_set_xcursor(cursor, cursor_mgr, "default");
+			is_snipping = false;
+
+			char geometry[64];
+			snprintf(geometry, sizeof(geometry), "%d,%d %dx%d", x, y, width, height);
+
+			const char *cmd[] = {"screenshot", geometry, NULL};
+			spawn(cmd);
+		}
+
+		return;
+	}
 	
 	wlr_seat_pointer_notify_button(seat, event->time_msec, event->button, event->state);
 }
@@ -488,6 +527,15 @@ static void switch_toplevel_output()
 		}
 	}
 }
+static void toggle_lock()
+{
+	is_locked = !is_locked;
+}
+
+static void toggle_snipping()
+{
+	is_snipping = !is_snipping;
+}
 
 static void keyboard_handle_modifiers(struct wl_listener *listener, void *data) {
 	struct server_keyboard *keyboard = wl_container_of(listener, keyboard, modifiers);
@@ -509,7 +557,9 @@ static bool handle_keybinding(xkb_keysym_t sym)
 		case XKB_KEY_q:				spawn(term);		break;
 		case XKB_KEY_e:				spawn(browser); 	break;
 		case XKB_KEY_s:				spawn(steam); 		break;
-		case XKB_KEY_x:				spawn(snip); 		break;
+		//case XKB_KEY_x:				spawn(snip); 		break;
+		case XKB_KEY_x:				toggle_snipping(); 	break;
+		case XKB_KEY_z:				toggle_lock(); 		break;
 
 		case XKB_KEY_c:				kill_top_level();	break;
 
@@ -912,52 +962,6 @@ static void server_new_pointer_constraint(struct wl_listener *listener, void *da
 	wl_signal_add(&constraint->constraint->events.destroy, &constraint->destroy);
 }
 
-static void layer_surface_commit(struct wl_listener *listener, void *data)
-{
-	struct layer_surface *layer = wl_container_of(listener, layer, commit);
-
-	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat);
-	
-	if (layer->surface->current.keyboard_interactive == ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE)
-	{
-		wlr_seat_keyboard_notify_enter(seat, layer->surface->surface, keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
-	}
-
-	struct wlr_box full_area = {0};
-	struct wlr_output_layout_output *lo = wlr_output_layout_get(output_layout, layer->surface->output);
-
-	full_area.x = lo->x;
-	full_area.y = lo->y;
-
-	wlr_output_effective_resolution(layer->surface->output, &full_area.width, &full_area.height);
-
-	wlr_scene_layer_surface_v1_configure(layer->scene_surface, &full_area, &full_area);
-}
-
-static void layer_surface_destroy(struct wl_listener *listener, void *data)
-{
-	struct layer_surface *layer = wl_container_of(listener, layer, destroy);
-
-	wl_list_remove(&layer->commit.link);
-	wl_list_remove(&layer->destroy.link);
-
-	free(layer);
-}
-
-static void server_new_layer_surface(struct wl_listener *listener, void *data)
-{
-	struct layer_surface *layer = calloc(1, sizeof(*layer));
-	layer->surface = data;
-
-	layer->scene_surface = wlr_scene_layer_surface_v1_create(&scene->tree, layer->surface);
-
-	layer->commit.notify = layer_surface_commit;
-	wl_signal_add(&layer->surface->surface->events.commit, &layer->commit);
-
-	layer->destroy.notify = layer_surface_destroy;
-	wl_signal_add(&layer->surface->surface->events.destroy, &layer->destroy);
-}
-
 int main(int argc, char *argv[]) {
 	wlr_log_init(WLR_ERROR, NULL);
 
@@ -1063,11 +1067,6 @@ int main(int argc, char *argv[]) {
 	new_pointer_constraint.notify = server_new_pointer_constraint;
 	wl_signal_add(&wlr_pointer_constraints->events.new_constraint, &new_pointer_constraint);
 
-	struct wlr_layer_shell_v1 *layer_shell = wlr_layer_shell_v1_create(wl_display, 5);
-
-	new_layer_surface.notify = server_new_layer_surface;
-	wl_signal_add(&layer_shell->events.new_surface, &new_layer_surface);
-
 	wlr_ext_image_copy_capture_manager_v1_create(wl_display, 1);
 	wlr_ext_output_image_capture_source_manager_v1_create(wl_display, 1);
 
@@ -1076,7 +1075,10 @@ int main(int argc, char *argv[]) {
 	wlr_cursor_set_xcursor(cursor, cursor_mgr, "default");
 	wlr_cursor_warp(cursor, NULL, 2880, 540);
 
-	wlr_viewporter_create(wl_display);
+	//snip
+	float color[4] = {0.1, 0.1, 0.1, 0.1};
+	selection = wlr_scene_rect_create(&scene->tree, 1, 1, color);
+	wlr_scene_node_set_enabled(&selection->node, false);
 
 	wl_display_run(wl_display);
 
