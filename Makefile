@@ -6,7 +6,7 @@ CFLAGS+=$(CFLAGS_PKG_CONFIG)
 LIBS!=$(PKG_CONFIG) --libs $(PKGS)
 
 tilewl: tilewl.c
-	$(CC) $< -Werror $(CFLAGS) -DWLR_USE_UNSTABLE $(LDFLAGS) $(LIBS) -o $@
+	$(CC) $< -O3 -march=native -Werror $(CFLAGS) -DWLR_USE_UNSTABLE $(LDFLAGS) $(LIBS) -o $@
 
 clean:
 	rm -f tilewl
