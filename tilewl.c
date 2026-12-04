@@ -121,7 +121,6 @@ static struct wl_listener new_pointer_constraint;
 static struct wl_listener new_xwayland_surface;
 
 static bool is_locked = false;
-static bool is_confined = false;
 static bool is_snipping = false;
 static int start_x, start_y, x, y, height, width;
 
