@@ -288,7 +288,6 @@ static void process_cursor_motion(uint32_t time)
 		if(active_constraint)
 		{
 			wlr_pointer_constraint_v1_send_activated(active_constraint);
-			active_constraint->data = node;
 		}
 	}
 
@@ -313,33 +312,20 @@ static void server_cursor_motion(struct wl_listener *listener, void *data)
 {
 	struct wlr_pointer_motion_event *event = data;
 
-	if(is_confined)
-	{
-		double dx = event->delta_x;
-		if(cursor->x + dx < 1920)
-			dx = 1920 - cursor->x;
-		
-		wlr_cursor_move(cursor, &event->pointer->base, dx, event->delta_y);
 
-	}
-	else if(!active_constraint && !is_locked)
+	if(!active_constraint && !is_locked)
 	{
 		wlr_cursor_move(cursor, &event->pointer->base, event->delta_x, event->delta_y);
 	}
 	else if(active_constraint && active_constraint->type == WLR_POINTER_CONSTRAINT_V1_CONFINED)
 	{
-		struct wlr_scene_node *node = active_constraint->data;
-		int lx, ly;
-		if (wlr_scene_node_coords(node, &lx, &ly))
+		double sx = cursor->x - 1920;
+		double sy = cursor->y;
+	
+		double confined_x, confined_y;
+		if(wlr_region_confine(&active_constraint->region, sx, sy, sx + event->delta_x, sy + event->delta_y, &confined_x, &confined_y))
 		{
-			double sx = cursor->x - lx;
-			double sy = cursor->y - ly;
-		
-			double confined_x, confined_y;
-			if(wlr_region_confine(&active_constraint->region, sx, sy, sx + event->delta_x, sy + event->delta_y, &confined_x, &confined_y))
-			{
-				wlr_cursor_move(cursor, &event->pointer->base, confined_x - sx, confined_y - sy);
-			}
+			wlr_cursor_move(cursor, &event->pointer->base, confined_x - sx, confined_y - sy);
 		}
 	}
 
@@ -542,11 +528,6 @@ static void toggle_lock()
 	is_locked = !is_locked;
 }
 
-static void toggle_confine()
-{
-	is_confined = !is_confined;
-}
-
 static void toggle_snipping()
 {
 	is_snipping = !is_snipping;
@@ -574,8 +555,6 @@ static bool handle_keybinding(xkb_keysym_t sym)
 		case XKB_KEY_s:				spawn(steam); 		break;
 		case XKB_KEY_x:				toggle_snipping(); 	break;
 		case XKB_KEY_z:				toggle_lock(); 		break;
-		case XKB_KEY_l:				toggle_confine(); 	break;
-
 
 		case XKB_KEY_c:				kill_top_level();	break;
 
