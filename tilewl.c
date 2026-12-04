@@ -31,6 +31,7 @@
 #include <wlr/xwayland.h>
 
 #include <linux/input-event-codes.h>
+#include <wlr/types/wlr_viewporter.h>
 
 struct server_output {
 	struct wl_list link;
@@ -119,7 +120,7 @@ static struct wl_listener new_pointer_constraint;
 //xwayland
 static struct wl_listener new_xwayland_surface;
 
-static bool is_locked = false;
+static bool is_confined = false;
 static bool is_snipping = false;
 static int start_x, start_y, x, y, height, width;
 
@@ -311,11 +312,20 @@ static void server_cursor_motion(struct wl_listener *listener, void *data)
 {
 	struct wlr_pointer_motion_event *event = data;
 
-	if(!active_constraint && !is_locked)
+	if(is_confined)
+	{
+		double dx = event->delta_x;
+		if(cursor->x + dx < 1920)
+			dx = 1920 - cursor->x;
+		
+		wlr_cursor_move(cursor, &event->pointer->base, dx, event->delta_y);
+
+	}
+	else if(!active_constraint)
 	{
 		wlr_cursor_move(cursor, &event->pointer->base, event->delta_x, event->delta_y);
 	}
-	else if(active_constraint && active_constraint->type == WLR_POINTER_CONSTRAINT_V1_CONFINED)
+	else if(active_constraint->type == WLR_POINTER_CONSTRAINT_V1_CONFINED)
 	{
 		struct wlr_scene_node *node = active_constraint->data;
 		int lx, ly;
@@ -528,7 +538,7 @@ static void switch_toplevel_output()
 }
 static void toggle_lock()
 {
-	is_locked = !is_locked;
+	is_confined = !is_confined;
 }
 
 static void toggle_snipping()
@@ -548,7 +558,7 @@ static bool handle_keybinding(xkb_keysym_t sym)
 {
 	static const char *term[] = {"foot", NULL};
 	static const char *browser[] = {"firefox", NULL};
-	static const char *steam[] = {"steam", "-noverifyfiles", NULL};
+	static const char *steam[] = {"steam", NULL};
 	static const char *snip[] = {"screenshot", NULL};
 	
 	switch (sym) 
@@ -556,7 +566,6 @@ static bool handle_keybinding(xkb_keysym_t sym)
 		case XKB_KEY_q:				spawn(term);		break;
 		case XKB_KEY_e:				spawn(browser); 	break;
 		case XKB_KEY_s:				spawn(steam); 		break;
-		//case XKB_KEY_x:				spawn(snip); 		break;
 		case XKB_KEY_x:				toggle_snipping(); 	break;
 		case XKB_KEY_z:				toggle_lock(); 		break;
 
@@ -1065,6 +1074,8 @@ int main(int argc, char *argv[]) {
 	float color[4] = {0.1, 0.1, 0.1, 0.1};
 	selection = wlr_scene_rect_create(&scene->tree, 1, 1, color);
 	wlr_scene_node_set_enabled(&selection->node, false);
+
+	wlr_viewporter_create(wl_display);
 
 	wl_display_run(wl_display);
 
