@@ -5,14 +5,10 @@ CFLAGS_PKG_CONFIG!=$(PKG_CONFIG) --cflags $(PKGS)
 CFLAGS+=$(CFLAGS_PKG_CONFIG)
 LIBS!=$(PKG_CONFIG) --libs $(PKGS)
 
-all: tilewl
-
-tilewl.o: tilewl.c
-	$(CC) -c $< -g -Werror $(CFLAGS) -I. -DWLR_USE_UNSTABLE -o $@
-tilewl: tilewl.o
-	$(CC) $^ -g -Werror $(CFLAGS) $(LDFLAGS) $(LIBS) -o $@
+tilewl: tilewl.c
+	$(CC) $< -Werror $(CFLAGS) -DWLR_USE_UNSTABLE $(LDFLAGS) $(LIBS) -o $@
 
 clean:
-	rm -f tilewl tilewl.o
+	rm -f tilewl
 
-.PHONY: all clean
+.PHONY: clean
