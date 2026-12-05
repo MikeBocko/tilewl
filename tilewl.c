@@ -125,10 +125,7 @@ static struct wlr_scene_rect *selection;
 
 static void unfocus_toplevel()
 {
-	if(!focused_toplevel)
-	{
-		return;
-	}
+	if(!focused_toplevel) return;
 
 	if (focused_toplevel->xdg_toplevel)
 	{
@@ -254,23 +251,23 @@ static void process_cursor_motion(uint32_t time)
 	if (node)
 	{
 		if (node->type == WLR_SCENE_NODE_BUFFER)
-		{
-			struct wlr_scene_buffer *scene_buffer = wlr_scene_buffer_from_node(node);
-			struct wlr_scene_surface *scene_surface = wlr_scene_surface_try_from_buffer(scene_buffer);
+	{
+		struct wlr_scene_buffer *scene_buffer = wlr_scene_buffer_from_node(node);
+		struct wlr_scene_surface *scene_surface = wlr_scene_surface_try_from_buffer(scene_buffer);
 
-			if (scene_surface)
-			{
-				surface = scene_surface->surface;
-			}
+		if (scene_surface)
+		{
+			surface = scene_surface->surface;
 		}
-		
+	}
+	
 		struct wlr_scene_tree *tree = node->parent;
 		while (tree != NULL && tree->node.data == NULL) {
 			tree = tree->node.parent;
-		}
+	}
 
 		if (tree)
-		{
+	{
 			toplevel = tree->node.data;
 		}
 	}
@@ -930,7 +927,7 @@ static void server_new_pointer_constraint(struct wl_listener *listener, void *da
 	wl_signal_add(&constraint->constraint->events.destroy, &constraint->destroy);
 }
 
-int main(int argc, char *argv[]) {
+int main(void) {
 	struct wl_display *wl_display = wl_display_create();
 	struct wlr_backend *backend = wlr_backend_autocreate(wl_display_get_event_loop(wl_display), NULL);
 
