@@ -263,31 +263,12 @@ static void process_cursor_motion(uint32_t time)
 		
 	if(toplevel && toplevel != focused_toplevel) focus_toplevel(toplevel);
 
-	struct wlr_pointer_constraint_v1 *constraint = NULL;
 	if (surface)
 	{
 		wlr_seat_pointer_notify_enter(seat, surface, sx, sy);
 		wlr_seat_pointer_notify_motion(seat, time, sx, sy);
-
-		constraint = wlr_pointer_constraints_v1_constraint_for_surface(wlr_pointer_constraints, surface, seat);
-
 	} else {
 		wlr_seat_pointer_clear_focus(seat);
-	}
-
-	if (constraint != active_constraint)
-	{
-		if(active_constraint)
-		{
-			wlr_pointer_constraint_v1_send_deactivated(active_constraint);
-		}
-
-		active_constraint = constraint;
-
-		if(active_constraint)
-		{
-			wlr_pointer_constraint_v1_send_activated(active_constraint);
-		}
 	}
 
 	if(is_snipping)
@@ -311,6 +292,15 @@ static void server_cursor_motion(struct wl_listener *listener, void *data)
 {
 	struct wlr_pointer_motion_event *event = data;
 
+	wlr_relative_pointer_manager_v1_send_relative_motion(
+		relative_pointer_manager,
+		seat,
+		(uint64_t)event->time_msec * 1000,
+		event->delta_x,
+		event->delta_y,
+		event->unaccel_dx,
+		event->unaccel_dy
+	);
 
 	if(!active_constraint && !is_locked)
 	{
@@ -324,19 +314,9 @@ static void server_cursor_motion(struct wl_listener *listener, void *data)
 		double confined_x, confined_y;
 		if(wlr_region_confine(&active_constraint->region, sx, sy, sx + event->delta_x, sy + event->delta_y, &confined_x, &confined_y))
 		{
-			wlr_cursor_move(cursor, &event->pointer->base, confined_x - sx, confined_y - sy);
+			wlr_cursor_move(cursor, &event->pointer->base, confined_x - sx, confined_y);
 		}
 	}
-
-	wlr_relative_pointer_manager_v1_send_relative_motion(
-		relative_pointer_manager,
-		seat,
-		(uint64_t)event->time_msec * 1000,
-		event->delta_x,
-		event->delta_y,
-		event->unaccel_dx,
-		event->unaccel_dy
-	);
 
 	process_cursor_motion(event->time_msec);
 }
@@ -954,6 +934,8 @@ static void server_new_pointer_constraint(struct wl_listener *listener, void *da
 
 	constraint->destroy.notify = pointer_constraint_destroy;
 	wl_signal_add(&constraint->constraint->events.destroy, &constraint->destroy);
+
+	active_constraint = constraint->constraint;
 }
 
 int main(int argc, char *argv[]) {
