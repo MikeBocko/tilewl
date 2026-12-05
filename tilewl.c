@@ -68,7 +68,6 @@ struct server_popup {
 };
 
 struct server_keyboard {
-	struct wl_list link;
 	struct wlr_keyboard *wlr_keyboard;
 
 	struct wl_listener modifiers;
@@ -592,7 +591,6 @@ static void keyboard_handle_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&keyboard->modifiers.link);
 	wl_list_remove(&keyboard->key.link);
 	wl_list_remove(&keyboard->destroy.link);
-	wl_list_remove(&keyboard->link);
 	free(keyboard);
 }
 
