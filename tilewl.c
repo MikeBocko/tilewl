@@ -95,7 +95,6 @@ static struct wl_listener new_input;
 static struct wl_listener request_cursor;
 static struct wl_listener pointer_focus_change;
 static struct wl_listener request_set_selection;
-static struct wl_list keyboards;
 
 static struct wl_list outputs;
 static struct wl_listener new_output;
@@ -621,9 +620,6 @@ static void server_new_keyboard(struct wlr_input_device *device) {
 	wl_signal_add(&device->events.destroy, &keyboard->destroy);
 
 	wlr_seat_set_keyboard(seat, keyboard->wlr_keyboard);
-
-	
-	wl_list_insert(&keyboards, &keyboard->link);
 }
 
 static void server_new_input(struct wl_listener *listener, void *data) {
@@ -638,11 +634,8 @@ static void server_new_input(struct wl_listener *listener, void *data) {
 	default:
 		break;
 	}
-	uint32_t caps = WL_SEAT_CAPABILITY_POINTER;
-	if (!wl_list_empty(&keyboards)) {
-		caps |= WL_SEAT_CAPABILITY_KEYBOARD;
-	}
-	wlr_seat_set_capabilities(seat, caps);
+
+	wlr_seat_set_capabilities(seat, WL_SEAT_CAPABILITY_POINTER | WL_SEAT_CAPABILITY_KEYBOARD);
 }
 
 static void output_frame(struct wl_listener *listener, void *data) {
@@ -986,7 +979,6 @@ int main(int argc, char *argv[]) {
 	cursor_frame.notify = server_cursor_frame;
 	wl_signal_add(&cursor->events.frame, &cursor_frame);
 
-	wl_list_init(&keyboards);
 	new_input.notify = server_new_input;
 	wl_signal_add(&backend->events.new_input, &new_input);
 	seat = wlr_seat_create(wl_display, "seat0");
