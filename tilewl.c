@@ -176,6 +176,23 @@ static void focus_toplevel(struct server_toplevel *toplevel) {
 	{
 		wlr_seat_keyboard_notify_enter(seat, surface, keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
 	}
+
+	struct wlr_pointer_constraint_v1 *constraint = wlr_pointer_constraints_v1_constraint_for_surface(wlr_pointer_constraints, surface, seat);
+
+	if (constraint != active_constraint)
+	{
+		if(active_constraint)
+		{
+			wlr_pointer_constraint_v1_send_deactivated(active_constraint);
+		}
+
+		active_constraint = constraint;
+
+		if(active_constraint)
+		{
+			wlr_pointer_constraint_v1_send_activated(active_constraint);
+		}
+	}
 }
 
 static void spawn(const char *cmd[])
@@ -400,8 +417,6 @@ static void tile(struct server_output *output)
 	int width = output->wlr_output->width / n;
 
 	int i = 0;
-
-	
 	
 	wl_list_for_each(toplevel, &toplevels, link)
 	{
@@ -555,7 +570,6 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	
 	struct server_keyboard *keyboard = wl_container_of(listener, keyboard, key);
 	struct wlr_keyboard_key_event *event = data;
-
 	
 	uint32_t keycode = event->keycode + 8;
 	
@@ -929,8 +943,6 @@ static void server_new_pointer_constraint(struct wl_listener *listener, void *da
 
 	constraint->destroy.notify = pointer_constraint_destroy;
 	wl_signal_add(&constraint->constraint->events.destroy, &constraint->destroy);
-
-	active_constraint = constraint->constraint;
 }
 
 int main(int argc, char *argv[]) {
