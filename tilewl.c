@@ -120,7 +120,6 @@ static struct wl_listener new_pointer_constraint;
 //xwayland
 static struct wl_listener new_xwayland_surface;
 
-static bool is_locked = false;
 static bool is_snipping = false;
 static int start_x, start_y, x, y, height, width;
 
@@ -302,11 +301,11 @@ static void server_cursor_motion(struct wl_listener *listener, void *data)
 		event->unaccel_dy
 	);
 
-	if(!active_constraint && !is_locked)
+	if(!active_constraint)
 	{
 		wlr_cursor_move(cursor, &event->pointer->base, event->delta_x, event->delta_y);
 	}
-	else if(active_constraint && active_constraint->type == WLR_POINTER_CONSTRAINT_V1_CONFINED)
+	else if(active_constraint->type == WLR_POINTER_CONSTRAINT_V1_CONFINED)
 	{
 		double sx = cursor->x - 1920;
 		double sy = cursor->y;
@@ -502,10 +501,6 @@ static void switch_toplevel_output()
 		}
 	}
 }
-static void toggle_lock()
-{
-	is_locked = !is_locked;
-}
 
 static void toggle_snipping()
 {
@@ -533,7 +528,6 @@ static bool handle_keybinding(xkb_keysym_t sym)
 		case XKB_KEY_e:				spawn(browser); 	break;
 		case XKB_KEY_s:				spawn(steam); 		break;
 		case XKB_KEY_x:				toggle_snipping(); 	break;
-		case XKB_KEY_z:				toggle_lock(); 		break;
 
 		case XKB_KEY_c:				kill_top_level();	break;
 
@@ -918,6 +912,7 @@ static void pointer_constraint_destroy(struct wl_listener *listener, void *data)
 
 	if(constraint->constraint == active_constraint)
 	{
+		wlr_cursor_warp(cursor, NULL, 2880, 540);
 		active_constraint = NULL;
 	}
 
