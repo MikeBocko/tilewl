@@ -30,7 +30,6 @@
 
 #include <wlr/xwayland.h>
 
-#include <linux/input-event-codes.h>
 #include <wlr/types/wlr_viewporter.h>
 
 struct server_output {
@@ -337,7 +336,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 
 	if (is_snipping)
 	{
-		if(event->button != BTN_LEFT) return;
+		if(event->button != 0x110) return;
 
 		if(event->state == WL_POINTER_BUTTON_STATE_PRESSED)
 		{
