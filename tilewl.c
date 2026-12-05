@@ -935,12 +935,7 @@ static void server_new_pointer_constraint(struct wl_listener *listener, void *da
 	constraint->destroy.notify = pointer_constraint_destroy;
 	wl_signal_add(&constraint->constraint->events.destroy, &constraint->destroy);
 
-	if(active_constraint)
-		wlr_pointer_constraint_v1_send_deactivated(active_constraint);
-
 	active_constraint = constraint->constraint;
-
-	wlr_pointer_constraint_v1_send_activated(active_constraint);
 }
 
 int main(int argc, char *argv[]) {
