@@ -420,13 +420,13 @@ static void tile(struct server_output *output)
 
 		if(toplevel->xwayland_surface && toplevel->xwayland_surface->override_redirect) continue;
 
-		if(toplevel->xwayland_surface)
+		if(toplevel->xdg_toplevel)
 		{
-			wlr_xwayland_surface_configure(toplevel->xwayland_surface, output_x + width * i, 0, width, height);
+			wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, width, height);
 		}
 		else
 		{
-			wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, width, height);
+			wlr_xwayland_surface_configure(toplevel->xwayland_surface, output_x + width * i, 0, width, height);
 		}
 
 		wlr_scene_node_set_position(&toplevel->scene_tree->node, output_x + width * i, 0);
