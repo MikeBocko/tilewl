@@ -314,7 +314,7 @@ static void server_cursor_motion(struct wl_listener *listener, void *data)
 		double confined_x, confined_y;
 		if(wlr_region_confine(&active_constraint->region, sx, sy, sx + event->delta_x, sy + event->delta_y, &confined_x, &confined_y))
 		{
-			wlr_cursor_move(cursor, &event->pointer->base, confined_x - sx, confined_y);
+			wlr_cursor_move(cursor, &event->pointer->base, confined_x - sx, confined_y - sy);
 		}
 	}
 
@@ -935,7 +935,12 @@ static void server_new_pointer_constraint(struct wl_listener *listener, void *da
 	constraint->destroy.notify = pointer_constraint_destroy;
 	wl_signal_add(&constraint->constraint->events.destroy, &constraint->destroy);
 
+	if(active_constraint)
+		wlr_pointer_constraint_v1_send_deactivated(active_constraint);
+
 	active_constraint = constraint->constraint;
+
+	wlr_pointer_constraint_v1_send_activated(active_constraint);
 }
 
 int main(int argc, char *argv[]) {
@@ -1021,10 +1026,8 @@ int main(int argc, char *argv[]) {
 	new_xwayland_surface.notify = server_new_xwayland_surface;
 	wl_signal_add(&xwayland->events.new_surface, &new_xwayland_surface);
 
-	//relative pointer
 	relative_pointer_manager = wlr_relative_pointer_manager_v1_create(wl_display);
 
-	//pointer constraints
 	wlr_pointer_constraints = wlr_pointer_constraints_v1_create(wl_display);
 
 	new_pointer_constraint.notify = server_new_pointer_constraint;
