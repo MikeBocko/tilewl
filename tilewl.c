@@ -170,23 +170,6 @@ static void focus_toplevel(struct server_toplevel *toplevel) {
 	{
 		wlr_seat_keyboard_notify_enter(seat, surface, keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
 	}
-
-	struct wlr_pointer_constraint_v1 *constraint = wlr_pointer_constraints_v1_constraint_for_surface(wlr_pointer_constraints, surface, seat);
-
-	if (constraint != active_constraint)
-	{
-		if(active_constraint)
-		{
-			wlr_pointer_constraint_v1_send_deactivated(active_constraint);
-		}
-
-		active_constraint = constraint;
-
-		if(active_constraint)
-		{
-			wlr_pointer_constraint_v1_send_activated(active_constraint);
-		}
-	}
 }
 
 static void spawn(const char *cmd[])
@@ -266,19 +249,38 @@ static void process_cursor_motion(uint32_t time)
 	}
 
 		if (tree)
-	{
+		{
 			toplevel = tree->node.data;
 		}
 	}
 		
 	if(toplevel && toplevel != focused_toplevel) focus_toplevel(toplevel);
+	
+	struct wlr_pointer_constraint_v1 *constraint = NULL;
 
 	if (surface)
 	{
 		wlr_seat_pointer_notify_enter(seat, surface, sx, sy);
 		wlr_seat_pointer_notify_motion(seat, time, sx, sy);
+
+		constraint = wlr_pointer_constraints_v1_constraint_for_surface(wlr_pointer_constraints, surface, seat);
 	} else {
 		wlr_seat_pointer_clear_focus(seat);
+	}
+
+	if (constraint != active_constraint)
+	{
+		if(active_constraint)
+		{
+			wlr_pointer_constraint_v1_send_deactivated(active_constraint);
+		}
+
+		active_constraint = constraint;
+
+		if(active_constraint)
+		{
+			wlr_pointer_constraint_v1_send_activated(active_constraint);
+		}
 	}
 
 	if(is_snipping)
@@ -922,6 +924,8 @@ static void server_new_pointer_constraint(struct wl_listener *listener, void *da
 
 	constraint->destroy.notify = pointer_constraint_destroy;
 	wl_signal_add(&constraint->constraint->events.destroy, &constraint->destroy);
+
+	active_constraint = constraint->constraint;
 }
 
 int main(void) {
