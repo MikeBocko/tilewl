@@ -21,7 +21,6 @@
 
 #include <wlr/types/wlr_relative_pointer_v1.h>
 #include <wlr/types/wlr_pointer_constraints_v1.h>
-#include <wlr/util/region.h>
 
 #include <wlr/types/wlr_ext_image_copy_capture_v1.h>
 #include <wlr/types/wlr_ext_image_capture_source_v1.h>
@@ -320,14 +319,11 @@ static void server_cursor_motion(struct wl_listener *listener, void *data)
 	}
 	else if(active_constraint->type == WLR_POINTER_CONSTRAINT_V1_CONFINED)
 	{
-		double sx = cursor->x - 1920;
-		double sy = cursor->y;
-	
-		double confined_x, confined_y;
-		if(wlr_region_confine(&active_constraint->region, sx, sy, sx + event->delta_x, sy + event->delta_y, &confined_x, &confined_y))
-		{
-			wlr_cursor_move(cursor, &event->pointer->base, confined_x - sx, confined_y - sy);
-		}
+		double dx = event->delta_x;
+        if(cursor->x + dx < 1920)
+            dx = 1920 - cursor->x;
+
+        wlr_cursor_move(cursor, &event->pointer->base, dx, event->delta_y);
 	}
 
 	process_cursor_motion(event->time_msec);
